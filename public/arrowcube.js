@@ -9,7 +9,8 @@
 const SIZES = {
   big: { label: 'Big', n: 5 },
   huge: { label: 'Huge', n: 7 },
-  absurd: { label: 'Absurd', n: 10 },
+  absurd: { label: 'Absurd', n: 13 },
+  ludicrous: { label: 'Ludicrous', n: 18 },
 };
 const NORMALS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const faceOf = v => (v[0] ? (v[0] > 0 ? 0 : 1) : v[1] ? (v[1] > 0 ? 2 : 3) : (v[2] > 0 ? 4 : 5));
@@ -54,35 +55,61 @@ function buildCube(sizeKey, seed) {
   const n = SIZES[sizeKey].n, rnd = rngFrom(seed), total = 6 * n * n;
   const pick = k => Math.floor(rnd() * k);
   const occ = new Int16Array(total).fill(-1);
-  const inRay = new Uint8Array(total);     // squares some arrow needs clear in order to leave
+  const rayMax = new Int16Array(total).fill(-1);   // newest arrow that needs this square clear in order to leave
+  const needs = new Uint8Array(total);              // how many still-unblocked arrows have this square in their run
+  const rayOf = [], blocked = [];
   const arrows = [];
-  let empty = total;
-  for (let fails = 0; fails < 60 && empty > 1;) {
-    // Head: any empty square with a clear run to the edge and room behind it. Favour a
-    // run that later arrows can lie across; a head right on the edge is the last resort.
-    let best = null;
+  // A body square landing in an arrow's run blocks that arrow from then on.
+  const cover = i => {
+    if (!needs[i]) return;
+    for (let id = 0; id < rayOf.length; id++) {
+      if (blocked[id] || !rayOf[id].includes(i)) continue;
+      blocked[id] = true; rayOf[id].forEach(q => { needs[q]--; });
+    }
+  };
+  const tangents = f => { const a = [0, 1, 2].filter(k => !NORMALS[f][k]); return [0, 1, 2, 3].map(q => { const d = [0, 0, 0]; d[a[q >> 1]] = q & 1 ? 1 : -1; return d; }); };
+
+  // Head: an empty square with a clear run to the edge and room behind it.
+  function findHead(edge) {
+    const found = [];
     for (let idx = 0; idx < total; idx++) {
       if (occ[idx] >= 0) continue;
-      const c = cellAt(n, idx), nrm = NORMALS[c.f];
-      for (let q = 0; q < 4; q++) {
-        const d = [0, 0, 0];
-        d[[0, 1, 2].filter(k => !nrm[k])[q >> 1]] = q & 1 ? 1 : -1;
+      const c = cellAt(n, idx);
+      for (const d of tangents(c.f)) {
         const ray = rayCells(n, c.f, c.p, d);
-        if (ray.some(i => occ[i] >= 0)) continue;
+        if (edge ? ray.length : !ray.length || ray.some(i => occ[i] >= 0)) continue;
         const back = step(n, c.f, c.p, neg(d));
         if (occ[cellIndex(n, back.f, back.p)] >= 0) continue;
-        const score = (ray.length ? Math.min(ray.length, 3) : -20) + (inRay[idx] ? 2 : 0) + rnd() * 4;
-        if (!best || score > best.score) best = { idx, c, d, ray, score };
+        found.push({ idx, c, d, ray, score: Math.min(ray.length, 3) + (needs[idx] ? 2 : 0) + rnd() * 4 });
       }
     }
-    if (!best) break;
-    const r = rnd();
-    const want = !best.ray.length ? 6 + pick(n * 2) : r < 0.35 ? 2 + pick(3) : r < 0.75 ? 5 + pick(5) : 10 + pick(n * 2);
+    return found.sort((a, b) => b.score - a.score).slice(0, 8);
+  }
+  // Try the body from several heads and keep the one that blocks the most arrows.
+  function place(heads, want) {
+    let top = null;
+    for (const h of heads) {
+      const path = walk(h, want);
+      if (path.length < 2) continue;
+      const hit = new Set();
+      path.forEach(i => { if (needs[i]) for (let id = 0; id < rayOf.length; id++) if (!blocked[id] && rayOf[id].includes(i)) hit.add(id); });
+      const score = hit.size * 10 + path.length / want + rnd();
+      if (!top || score > top.score) top = { h, path, score };
+    }
+    if (!top) return false;
+    const id = arrows.length, best = top.h;
+    top.path.reverse().forEach(i => { occ[i] = id; cover(i); });
+    best.ray.forEach(i => { rayMax[i] = id; needs[i]++; });
+    rayOf.push(best.ray); blocked.push(!best.ray.length);
+    arrows.push({ id, cells: top.path, f: best.c.f, d: best.d, gone: false });
+    return true;
+  }
+  function walk(best, want) {
     const own = new Set([best.idx, ...best.ray]);
     const path = [best.idx];
     let cur = { f: best.c.f, p: best.c.p, d: neg(best.d) };
     while (path.length < want) {
-      const nrm = NORMALS[cur.f], left = cross(nrm, cur.d);
+      const left = cross(NORMALS[cur.f], cur.d);
       let opts = [cur.d];
       if (path.length > 1) opts = rnd() < 0.72 ? [cur.d, ...(rnd() < 0.5 ? [left, neg(left)] : [neg(left), left])]
         : rnd() < 0.5 ? [left, neg(left), cur.d] : [neg(left), left, cur.d];
@@ -91,23 +118,67 @@ function buildCube(sizeKey, seed) {
       for (const dir of opts) {
         const nx = step(n, cur.f, cur.p, dir), ni = cellIndex(n, nx.f, nx.p);
         if (occ[ni] >= 0 || own.has(ni)) continue;
-        if (!go || (inRay[ni] && !inRay[goI] && rnd() < 0.8)) { go = nx; goI = ni; }
+        if (!go || (needs[ni] && !needs[goI] && rnd() < 0.85)) { go = nx; goI = ni; }
       }
       if (!go) break;
       own.add(goI); path.push(goI); cur = go;
     }
-    if (path.length < 2) { fails++; continue; }
-    fails = 0;
-    const id = arrows.length;
-    path.reverse().forEach(i => { occ[i] = id; });
-    empty -= path.length;
-    best.ray.forEach(i => { inRay[i] = 1; });
-    arrows.push({ id, cells: path, f: best.c.f, d: best.d, gone: false });
+    return path;
   }
-  return { size: sizeKey, n, seed, arrows, occ, bumps: 0 };
+  // Grow tails into leftover squares. A tail may lie across the run of any arrow
+  // that leaves after it, never one that leaves before it.
+  function growTails() {
+    for (let again = true; again;) {
+      again = false;
+      for (const a of arrows) {
+        if (a.cells.length >= Math.min(n * 5, 44)) continue;
+        const t = cellAt(n, a.cells[0]);
+        let goI = -1, seen = 0;
+        for (const d of tangents(t.f)) {
+          const nx = step(n, t.f, t.p, d), ni = cellIndex(n, nx.f, nx.p);
+          if (occ[ni] >= 0 || rayMax[ni] >= a.id) continue;
+          const better = goI >= 0 && needs[ni] && !needs[goI];
+          if (goI < 0 || better || !needs[ni] === !needs[goI] && rnd() < 1 / ++seen) goI = ni;
+        }
+        if (goI < 0) continue;
+        occ[goI] = a.id; cover(goI); a.cells.unshift(goI); again = true;
+      }
+    }
+  }
+  const longish = () => { const r = rnd(); return r < 0.12 ? 2 + pick(3) : r < 0.55 ? 5 + pick(6) : 10 + pick(Math.min(n * 3, 28)); };
+  for (let fails = 0; fails < 40;) {
+    const heads = findHead(false);
+    if (!heads.length) break;
+    if (place(heads, longish())) fails = 0; else fails++;
+  }
+  growTails();
+  // Whatever is left can only take arrows whose head sits right on an edge.
+  for (let fails = 0; fails < 40;) {
+    const heads = findHead(true);
+    if (!heads.length) break;
+    if (place(heads, 8 + pick(Math.min(n * 3, 24)))) fails = 0; else fails++;
+  }
+  growTails();
+  const g = { size: sizeKey, n, seed, arrows, occ, bumps: 0 };
+  /* Arrows that could leave straight away are turned to point the other way
+     whenever that runs them into something and the cube can still be cleared.
+     Any other arrow is turned too if that makes the knot deeper. */
+  let deep = depth(g);
+  for (let pass = 0; pass < 2; pass++) {
+    for (const a of arrows) {
+      const free = !blocker(g, a);
+      const was = { cells: a.cells, f: a.f, d: a.d };
+      const c0 = cellAt(n, a.cells[0]), c1 = cellAt(n, a.cells[1]);
+      a.cells = a.cells.slice().reverse(); a.f = c0.f;
+      a.d = c0.f === c1.f ? add(c0.p, c1.p, -1) : neg(NORMALS[c1.f]);
+      const d2 = blocker(g, a) ? depth(g) : -1;
+      if (d2 > deep || (free && d2 >= deep)) deep = d2; else Object.assign(a, was);
+    }
+  }
+  return g;
 }
 
-// How many rounds of "take every free arrow" it takes to clear the cube.
+// How many rounds of "take every free arrow" it takes to clear the cube (-1 if it can't be).
 function depth(g) {
   const occ = g.occ.slice(), goneWas = g.arrows.map(a => a.gone), work = { ...g, occ };
   let rounds = 0;
@@ -116,13 +187,14 @@ function depth(g) {
     if (!free.length) break;
     free.forEach(a => remove(work, a)); rounds++;
   }
+  const stuck = g.arrows.some(a => !a.gone);
   g.arrows.forEach((a, i) => { a.gone = goneWas[i]; });
-  return rounds;
+  return stuck ? -1 : rounds;
 }
 // Build a few and keep the most tangled. Same seed, same cube.
 function generate(sizeKey, seed) {
   let best = null, bestD = -1;
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < (SIZES[sizeKey].n > 14 ? 1 : 3); k++) {
     const g = buildCube(sizeKey, (seed + k * 9973) >>> 0), d = depth(g);
     if (d > bestD) { best = g; bestD = d; }
   }
@@ -180,24 +252,25 @@ function open({ onClose } = {}) {
       <button data-a="new">New</button>
       <button data-a="close" aria-label="Close">✕</button>
     </div>
-    <div class="nt-stage"><canvas></canvas></div>
+    <div class="nt-stage"><canvas></canvas>
+      <div class="nt-zoom"><button data-z="1.4" aria-label="Zoom in">+</button><button data-z="0.714" aria-label="Zoom out">−</button></div></div>
     <div class="nt-tip"></div>
     <div class="nt-panel" hidden></div>`;
   document.body.appendChild(ov);
   document.body.classList.add('pp-open');
   const $ = s => ov.querySelector(s);
   const cv = $('canvas'), ctx = cv.getContext('2d'), stage = $('.nt-stage'), panel = $('.nt-panel');
-  let g = null, geo = [], R = START, W = 300, H = 300, S = 20, dpr = 1, raf = 0, dirty = true, closed = false, last = performance.now();
+  let g = null, geo = [], R = START, W = 300, H = 300, S = 20, S0 = 20, zoom = 1, pan = [0, 0], dpr = 1, raf = 0, dirty = true, closed = false, last = performance.now();
   let exits = [], bumps = new Map(), flash = new Map(), fx = [], hint = null, aim = null, spin = [0, 0], drag = null, done = false;
   let turned = store.get('ac.turned', false);
 
   // -------- state --------
   function save() {
-    store.set('ac.save', { size: g.size, seed: g.seed, gone: g.arrows.filter(a => a.gone).map(a => a.id), bumps: g.bumps });
+    store.set('ac.save', { v: 2, size: g.size, seed: g.seed, gone: g.arrows.filter(a => a.gone).map(a => a.id), bumps: g.bumps });
   }
   function restore() {
     const s = store.get('ac.save', null);
-    if (!s || !SIZES[s.size]) return false;
+    if (!s || s.v !== 2 || !SIZES[s.size]) return false;
     g = generate(s.size, s.seed);
     (s.gone || []).forEach(id => { if (g.arrows[id]) remove(g, g.arrows[id]); });
     g.bumps = s.bumps || 0;
@@ -205,14 +278,14 @@ function open({ onClose } = {}) {
   }
   function begin(fresh) {
     exits = []; bumps = new Map(); flash = new Map(); fx = []; hint = null; aim = null; done = false;
-    if (fresh) { R = START; spin = [5, 0]; }
+    if (fresh) { R = START; spin = [5, 0]; zoom = 1; pan = [0, 0]; }
     geo = g.arrows.map(build);
     layout(); status(); hidePanel();
   }
   function newGame(size) { g = generate(size, (Math.random() * 2 ** 31) | 0); save(); begin(true); }
   function status() {
     $('.nt-stat').textContent = `${left(g)} of ${g.arrows.length} arrows left · ${g.bumps} bumps`;
-    $('.nt-tip').textContent = !turned ? 'Tap an arrow with a clear run to the edge of its face. Drag to turn the cube.' : '';
+    $('.nt-tip').textContent = !turned ? 'Tap an arrow with a clear run to the edge of its face. Drag to turn the cube, pinch or use + and − to zoom.' : '';
   }
 
   // -------- panels --------
@@ -288,13 +361,25 @@ function open({ onClose } = {}) {
   function layout() {
     const r = stage.getBoundingClientRect();
     W = Math.max(200, r.width); H = Math.max(200, r.height);
-    if (g) S = Math.min(W, H) / (g.n * 1.8);
+    if (g) { S0 = Math.min(W, H) / (g.n * 1.8); S = S0 * zoom; }
     dpr = Math.min(3, window.devicePixelRatio || 1);
     cv.style.width = W + 'px'; cv.style.height = H + 'px';
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     dirty = true;
   }
-  const scr = p => { const v = mulV(R, p); return [W / 2 + v[0] * S, H / 2 - v[1] * S]; };
+  const scr = p => { const v = mulV(R, p); return [W / 2 + pan[0] + v[0] * S, H / 2 + pan[1] - v[1] * S]; };
+  // Zoom by a factor, keeping the point (x, y) of the canvas where it is.
+  function zoomBy(f, x = W / 2, y = H / 2) {
+    const z = Math.max(1, Math.min(6, zoom * f)), r = z / zoom;
+    pan = [x - W / 2 - (x - W / 2 - pan[0]) * r, y - H / 2 - (y - H / 2 - pan[1]) * r];
+    zoom = z; S = S0 * zoom;
+    clampPan(); dirty = true;
+  }
+  function clampPan() {
+    const m = zoom <= 1.001 ? 0 : S * g.n * 0.8;
+    pan = [Math.max(-m, Math.min(m, pan[0])), Math.max(-m, Math.min(m, pan[1]))];
+  }
+  $('.nt-zoom').addEventListener('click', e => { const z = e.target.closest('button')?.dataset.z; if (z && g) zoomBy(Number(z)); });
 
   // -------- drawing --------
   let vis = [], thin = [];
@@ -443,7 +528,7 @@ function open({ onClose } = {}) {
   }
   // Which arrow is under a point on the canvas.
   function hitAt(x, y) {
-    const n = g.n, h = n / 2, X = (x - W / 2) / S, Y = -(y - H / 2) / S;
+    const n = g.n, h = n / 2, X = (x - W / 2 - pan[0]) / S, Y = -(y - H / 2 - pan[1]) / S;
     for (let f = 0; f < 6; f++) {
       const nv = mulV(R, NORMALS[f]);
       if (nv[2] <= 0.001) continue;
@@ -460,13 +545,33 @@ function open({ onClose } = {}) {
   }
 
   // -------- input --------
+  const touches = new Map();
+  let pinch = null;
+  const pinchState = () => { const [a, b] = [...touches.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  cv.addEventListener('wheel', e => {
+    if (!g || !panel.hidden) return;
+    e.preventDefault();
+    const r = cv.getBoundingClientRect();
+    zoomBy(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
   cv.addEventListener('pointerdown', e => {
     if (!g || !panel.hidden) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) { pinch = pinchState(); drag = null; return; }
+    if (touches.size > 2) return;
     drag = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, id: e.pointerId };
     spin = [0, 0];
     try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
   });
   cv.addEventListener('pointermove', e => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && touches.size === 2) {
+      const now = pinchState(), r = cv.getBoundingClientRect();
+      pan = [pan[0] + now.x - pinch.x, pan[1] + now.y - pinch.y];
+      zoomBy(now.d / pinch.d, now.x - r.left, now.y - r.top);
+      pinch = now;
+      return;
+    }
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 8) drag.moved = true;
     if (drag.moved) {
@@ -479,6 +584,8 @@ function open({ onClose } = {}) {
     drag.x = e.clientX; drag.y = e.clientY;
   });
   const endDrag = e => {
+    touches.delete(e.pointerId);
+    if (touches.size < 2) pinch = null;
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag; drag = null;
     if (d.moved) {
@@ -520,7 +627,7 @@ function open({ onClose } = {}) {
   }
 
   root.ArrowCube._debug = () => ({ g, hitAt, tapArrow, exits: exits.length, hint,
-    setR: m => { R = m; spin = [0, 0]; dirty = true; }, face: f => mulV(R, NORMALS[f])[2],
+    setR: m => { R = m; spin = [0, 0]; dirty = true; }, zoomBy, view: () => ({ zoom, pan }), face: f => mulV(R, NORMALS[f])[2],
     headXY: a => { const G = geo[a.id]; return scr(G.pts[G.pts.length - 2]); } });
   requestAnimationFrame(() => {
     if (restore()) begin(false); else { g = null; showSizes(); }
