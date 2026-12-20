@@ -916,6 +916,7 @@ function openAds() {
 }
 dlgAds.addEventListener('close', () => {
   if (dlgAds.returnValue === 'tower') { NutTower.open(); return; }
+  if (dlgAds.returnValue === 'cube') { ArrowCube.open(); return; }
   const m = /^play:(\w+)$/.exec(dlgAds.returnValue);
   if (m && ADS[m[1]]) ADS[m[1]].game.open({ rewards: { win: 0, fail: 0, skip: 0 }, onDone: () => setTimeout(openAds, 260) });
 });

@@ -359,8 +359,13 @@ dialog .ad-level button { padding: 0; width: 28px; height: 28px; border-color: v
 .nt-size small { font-weight: 500; opacity: .9; font-size: 12px; }
 .nt-ghost { background: transparent; color: #6b5233; }
 dialog .tower-row {
-  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 12px;
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 8px;
   border-radius: 12px; border: 1px solid #c98a3a; background: linear-gradient(180deg, #fff3dc, #f6dcae); color: #4a3418;
 }
 dialog .tower-row .ad-info small { color: #6b5233; font-weight: 500; }
 .tower-go { font-weight: 700; background: #cf7f25; color: #fff; padding: 8px 14px; border-radius: 9px; }
+.nt.ac { background: radial-gradient(120% 80% at 50% 30%, #eef3f8 0%, #cfdbe8 60%, #a9bccf 100%); color: #1f2b3a; }
+.nt.ac .nt-head b, .nt.ac .nt-panel h3 { color: #24405f; }
+.nt.ac .nt-bar button { border-color: rgba(36,64,95,.25); color: #24405f; }
+.nt.ac .nt-size { background: linear-gradient(180deg, #4b8df0, #2c67c9); box-shadow: 0 3px 0 #1d4690; }
+.nt.ac .nt-ghost { color: #46607d; }
