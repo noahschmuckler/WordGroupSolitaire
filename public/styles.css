@@ -325,3 +325,42 @@ body.pp-open { overflow: hidden; }
 .ad-level { display: inline-flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 13px; font-weight: 600; }
 .ad-level span { min-width: 74px; text-align: center; }
 dialog .ad-level button { padding: 0; width: 28px; height: 28px; border-color: var(--card-edge); background: transparent; color: var(--panel-ink); font-size: 16px; }
+
+/* ---------- Nut Tower (the full puzzle) ---------- */
+.nt {
+  position: fixed; inset: 0; z-index: 5000; display: flex; flex-direction: column;
+  background: radial-gradient(120% 80% at 50% 30%, #efe7dc 0%, #d8cbbb 60%, #bfae9a 100%);
+  color: #33291d; font-family: Inter, system-ui, sans-serif;
+  padding: max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom));
+  animation: ppin .25s ease;
+}
+.nt-bar { display: flex; align-items: center; gap: 6px; }
+.nt-head { flex: 1; min-width: 0; display: grid; line-height: 1.2; }
+.nt-head b { font: 400 20px "Lilita One", system-ui, sans-serif; color: #5a3a17; }
+.nt-stat { font-size: 12px; font-weight: 600; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nt-bar button {
+  font: 600 13px Inter, system-ui, sans-serif; padding: 8px 11px; border-radius: 10px; cursor: pointer;
+  border: 1px solid rgba(90,58,23,.25); background: rgba(255,255,255,.6); color: #4a3418;
+}
+.nt-bar button:disabled { opacity: .4; cursor: default; }
+.nt-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.nt-stage canvas { touch-action: none; display: block; cursor: grab; }
+.nt-tip { min-height: 18px; text-align: center; font-size: 13px; font-weight: 600; opacity: .8; padding: 2px 8px; }
+.nt-panel {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 40px));
+  background: #fffaf2; border-radius: 18px; padding: 20px 18px 14px; text-align: center;
+  box-shadow: 0 18px 50px rgba(60,35,10,.35); display: grid; gap: 8px;
+}
+.nt-panel[hidden] { display: none; }
+.nt-panel h3 { margin: 0; font: 400 26px "Lilita One", system-ui, sans-serif; color: #5a3a17; }
+.nt-panel p { margin: 0 0 6px; font-size: 14px; line-height: 1.45; }
+.nt-panel button { font: 600 15px Inter, system-ui, sans-serif; border-radius: 12px; padding: 11px 14px; cursor: pointer; border: 0; }
+.nt-size { background: linear-gradient(180deg, #e9a24a, #cf7f25); color: #fff; box-shadow: 0 3px 0 #9a5a12; display: grid; gap: 1px; }
+.nt-size small { font-weight: 500; opacity: .9; font-size: 12px; }
+.nt-ghost { background: transparent; color: #6b5233; }
+dialog .tower-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 12px;
+  border-radius: 12px; border: 1px solid #c98a3a; background: linear-gradient(180deg, #fff3dc, #f6dcae); color: #4a3418;
+}
+dialog .tower-row .ad-info small { color: #6b5233; font-weight: 500; }
+.tower-go { font-weight: 700; background: #cf7f25; color: #fff; padding: 8px 14px; border-radius: 9px; }
