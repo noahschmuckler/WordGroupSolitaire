@@ -865,7 +865,7 @@ dlgOut.addEventListener('close', () => {
 });
 // Rotate between the "sponsors", never the same one three times running.
 function pickAd() {
-  const ads = { pin: PinPull, park: ParkJam, draw: DrawSave, crowd: CrowdRun };
+  const ads = { pin: PinPull, park: ParkJam, draw: DrawSave, crowd: CrowdRun, nut: NutSort };
   const keys = Object.keys(ads);
   const recent = store.get('wgs.recentAds', []);
   let pool = keys;

@@ -307,6 +307,11 @@ body.pp-open { overflow: hidden; }
 /* Two-rows layout: bottom-row cards fan downward, so labels sit at the bottom edge */
 .card.rev .face { flex-direction: column-reverse; padding: 4px 4px 5px; }
 .card.rev.cat .count { margin-top: 0; margin-bottom: auto; }
+/* Nut Sort theme */
+.pp.ns { background: linear-gradient(165deg, #ffe45c 0%, #6fd44e 40%, #17b3a3 75%, #3a6ff2 100%); }
+.pp.ns .pp-banner { color: #fff; text-shadow: 0 3px 0 #1f7a3a, 0 6px 14px rgba(0,0,0,.25); }
+.pp.ns .pp-stage canvas { border-radius: 16px; box-shadow: 0 10px 30px rgba(0,60,40,.3); }
+
 .subhead { margin: 14px 0 6px; font: 600 13px Inter, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .choices.two { grid-template-columns: 1fr 1fr; }
 @media (max-width: 420px) { .choices.two { grid-template-columns: 1fr; } }
