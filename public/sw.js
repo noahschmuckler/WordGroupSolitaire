@@ -1,5 +1,5 @@
 // Network-first with cache fallback, so the game works offline once loaded.
-const CACHE = 'wgs-v9';
+const CACHE = 'wgs-v10';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

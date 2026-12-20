@@ -206,7 +206,7 @@ function open({ onClose } = {}) {
   const $ = s => ov.querySelector(s);
   const cv = $('canvas'), ctx = cv.getContext('2d'), stage = $('.nt-stage'), panel = $('.nt-panel');
   let lv = null, G = null, pts = [], dpr = 1, phi = 0, vel = 0, sel = -1, lift = 0, fly = [], fx = [], raf = 0,
-    dirty = true, closed = false, last = performance.now(), stuck = false, turned = store.get('nt.turned', false);
+    dirty = true, closed = false, last = performance.now(), stuck = false, doneT = [], turned = store.get('nt.turned', false);
 
   // -------- state --------
   function save() {
@@ -220,6 +220,7 @@ function open({ onClose } = {}) {
   }
   function begin(spin) {
     sel = -1; lift = 0; fly = []; fx = []; stuck = !won(lv) && !anyMove(lv);
+    doneT = lv.bolts.map(b => (complete(b, lv.cap) ? 9 : 0));
     if (spin) { phi = -1.4; vel = 3.2; }
     layout(); status(); hidePanel();
   }
@@ -302,6 +303,8 @@ function open({ onClose } = {}) {
     const a = pts[i].th + phi, rr = G.Rb * pts[i].rad, z = rr * Math.cos(a);
     return { x: G.cx + rr * Math.sin(a), z, y: G.cy + z * TILT };
   }
+  // A finished bolt shows its cap for a moment, then fades away to clear the view.
+  const vis = i => Math.max(0, Math.min(1, 1 - (doneT[i] - 0.8) / 0.45));
   const liftOf = (i, s) => (i === sel && s >= lv.bolts[i].length - runLen(lv.bolts[i]) ? lift * G.h * 1.3 : 0);
 
   // -------- drawing --------
@@ -398,6 +401,10 @@ function open({ onClose } = {}) {
     const selRun = sel >= 0 ? runLen(lv.bolts[sel]) : 0;
     for (const i of order) {
       const p = P[i], bolt = lv.bolts[i], target = sel >= 0 && canMove(lv, sel, i);
+      const alpha = vis(i);
+      if (alpha <= 0) continue;
+      ctx.globalAlpha = alpha;
+      p.y -= (1 - alpha) * h * 1.5;
       const rodTop = p.y - (lv.cap + 0.8) * h;
       ctx.fillStyle = 'rgba(40,25,10,.25)';
       ctx.beginPath(); ctx.ellipse(p.x + 2, p.y + 2, d * 0.66, d * 0.66 * TILT, 0, 0, Math.PI * 2); ctx.fill();
@@ -419,6 +426,7 @@ function open({ onClose } = {}) {
         ctx.beginPath(); ctx.ellipse(p.x - d * 0.08, rodTop - h * 0.15, d * 0.1, h * 0.12, -0.4, 0, Math.PI * 2); ctx.fill();
       }
     }
+    ctx.globalAlpha = 1;
     // on top of everything: where the lifted nuts can go, the lifted nuts, nuts in flight
     if (sel >= 0) {
       for (const i of order) {
@@ -461,6 +469,11 @@ function open({ onClose } = {}) {
         fly.forEach(f => { f.t += dt / f.dur; if (f.t > 0) f.shown = true; });
         fly = fly.filter(f => f.t < 1); dirty = true;
       }
+      const busy = new Set(fly.map(f => f.dst));
+      lv.bolts.forEach((b, i) => {
+        if (!complete(b, lv.cap)) { if (doneT[i]) { doneT[i] = 0; dirty = true; } }
+        else if (!busy.has(i) && doneT[i] < 2) { doneT[i] += dt; dirty = true; }
+      });
       if (fx.length) {
         fx.forEach(f => { f.life -= dt; f.y += (f.vy || 0) * dt; f.x += (f.vx || 0) * dt; if (f.g) f.vy += f.g * dt; if (f.vr) f.rot += f.vr * dt; });
         fx = fx.filter(f => f.life > 0); dirty = true;
@@ -520,11 +533,12 @@ function open({ onClose } = {}) {
     const order = P.map((_, i) => i).sort((a, b) => P[b].z - P[a].z);
     for (const i of order) {
       const n = lv.bolts[i].length;
-      if (!n) continue;
+      if (!n || vis(i) < 0.5) continue;
       const topY = P[i].y - n * h - (i === sel ? h * 1.3 : 0) - d * TILT / 2;
       if (Math.abs(x - P[i].x) < d / 2 && y >= topY - 3 && y <= P[i].y + d * TILT / 2) return i;
     }
     for (const i of order) {
+      if (vis(i) < 0.5) continue;
       if (Math.abs(x - P[i].x) < d / 2 && y >= P[i].y - (lv.cap + 2.2) * h && y <= P[i].y + d * TILT) return i;
     }
     return -1;
