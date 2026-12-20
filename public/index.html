@@ -31,6 +31,9 @@
     <button id="btnNew" title="New deal" aria-label="New deal">
       <svg viewBox="0 0 24 24"><rect x="3" y="5" width="12" height="16" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/></svg><span>New</span>
     </button>
+    <button id="btnAds" title="Mini-games" aria-label="Mini-games">
+      <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 11v3"/><path d="M5.5 12.5h3"/><path d="M15.5 11.5h.01"/><path d="M18 13.5h.01"/></svg><span>Ads</span>
+    </button>
     <button id="btnHelp" title="How to play" aria-label="How to play">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span>Help</span>
     </button>
@@ -95,6 +98,15 @@
       <button value="nolimit" class="ghost">Turn off move limit</button>
       <button value="play" class="primary">Play for moves</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="dlgAds">
+  <form method="dialog">
+    <h2>The ads</h2>
+    <p class="muted">Play any "sponsored" game whenever you like. Played from here they're just for fun: no moves are earned.</p>
+    <div class="adlist" id="adList"></div>
+    <div class="row"><button value="close" class="ghost">Close</button></div>
   </form>
 </dialog>
 

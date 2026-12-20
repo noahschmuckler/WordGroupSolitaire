@@ -9,6 +9,7 @@ const store = {
 let dodgedThisSession = false;
 
 function create({ theme = '', rewards = { win: 15, fail: 8, skip: 5 }, onDone, onRetry, onClose }) {
+  const free = !rewards.win;   // played from the menu: nothing to collect
   const ov = document.createElement('div');
   ov.className = 'pp ' + theme;
   ov.innerHTML = `
@@ -39,11 +40,11 @@ function create({ theme = '', rewards = { win: 15, fail: 8, skip: 5 }, onDone, o
         <h3>Brilliant! 🎉</h3>
         <p>You're officially in the top 2%.</p>
         <button class="pp-install">INSTALL NOW</button>
-        <button class="pp-collect">Collect +${rewards.win} moves</button>` : `
+        <button class="pp-collect">${free ? 'Done' : `Collect +${rewards.win} moves`}</button>` : `
         <h3>So close! 😱</h3>
         <p>${reason}<br><small>99% of players fail this level.</small></p>
         <button class="pp-retry">Try again</button>
-        <button class="pp-collect">Collect +${rewards.fail} moves anyway</button>`;
+        <button class="pp-collect">${free ? 'Give up' : `Collect +${rewards.fail} moves anyway`}</button>`;
       resultEl.hidden = false;
       const collect = msg => api.finish(win ? 'win' : 'fail', win ? rewards.win : rewards.fail, msg);
       resultEl.querySelector('.pp-collect').onclick = () => collect();

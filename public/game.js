@@ -864,8 +864,15 @@ dlgOut.addEventListener('close', () => {
   }
 });
 // Rotate between the "sponsors", never the same one three times running.
+const ADS = {
+  pin: { game: PinPull, name: 'Pin Pull', icon: '📍', blurb: 'Pull the pins in the right order.', key: 'pp.level' },
+  park: { game: ParkJam, name: 'Parking Jam', icon: '🚗', blurb: 'Drive every car out of the lot.', key: 'pj.level' },
+  draw: { game: DrawSave, name: 'Draw to Save', icon: '🐶', blurb: 'Draw a line to shield the dog from bees.', key: 'ds.level' },
+  crowd: { game: CrowdRun, name: 'Crowd Run', icon: '🏃', blurb: 'Pick the gates that grow your crowd.', key: 'cr.level' },
+  nut: { game: NutSort, name: 'Nut Sort', icon: '🔩', blurb: 'Sort the nuts so each bolt is one colour.', key: 'ns.level' },
+};
 function pickAd() {
-  const ads = { pin: PinPull, park: ParkJam, draw: DrawSave, crowd: CrowdRun, nut: NutSort };
+  const ads = Object.fromEntries(Object.entries(ADS).map(([k, a]) => [k, a.game]));
   const keys = Object.keys(ads);
   const recent = store.get('wgs.recentAds', []);
   let pool = keys;
@@ -882,6 +889,36 @@ function playAd() {
     },
   });
 }
+
+// ---- ad selector: play any mini-game on demand, for no reward ----
+const dlgAds = document.getElementById('dlgAds');
+function renderAds() {
+  document.getElementById('adList').innerHTML = Object.entries(ADS).map(([k, a]) => `
+    <div class="ad-row" data-ad="${k}">
+      <span class="ad-icon">${a.icon}</span>
+      <span class="ad-info"><b>${a.name}</b><small>${a.blurb}</small>
+        <span class="ad-level"><button type="button" data-step="-1" aria-label="Previous level">−</button>
+          <span>Level ${store.get(a.key, 1)}</span>
+          <button type="button" data-step="1" aria-label="Next level">+</button></span></span>
+      <button class="primary" value="play:${k}">Play</button>
+    </div>`).join('');
+}
+document.getElementById('adList').addEventListener('click', e => {
+  const step = e.target.closest('[data-step]');
+  if (!step) return;
+  const a = ADS[step.closest('.ad-row').dataset.ad];
+  store.set(a.key, Math.max(1, Math.min(9999, store.get(a.key, 1) + Number(step.dataset.step))));
+  step.parentNode.querySelector('span').textContent = `Level ${store.get(a.key, 1)}`;
+});
+function openAds() {
+  if (document.body.classList.contains('pp-open')) return;
+  renderAds(); dlgAds.returnValue = ''; dlgAds.showModal();
+}
+dlgAds.addEventListener('close', () => {
+  const m = /^play:(\w+)$/.exec(dlgAds.returnValue);
+  if (m && ADS[m[1]]) ADS[m[1]].game.open({ rewards: { win: 0, fail: 0, skip: 0 }, onDone: () => setTimeout(openAds, 260) });
+});
+document.getElementById('btnAds').addEventListener('click', openAds);
 
 function showWin() {
   const esc = s => s.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
